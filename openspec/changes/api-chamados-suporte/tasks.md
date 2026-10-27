@@ -37,9 +37,9 @@
 
 ## 6. Documentação e evidências
 
-- [ ] 6.1 Criar `README.md` em pt-BR com apresentação, funcionalidades, tecnologias, pré-requisitos, instalação/execução, tabela de endpoints, exemplos de `curl`, formato do resumo, formato dos erros, análise técnica, limitações e link para as evidências; verificar executando os exemplos contra a aplicação em execução.
-- [ ] 6.2 Criar `docs/evidencias-testes.md` com pelo menos 12 requisições `curl` realmente executadas (listagem, ID existente, ID inexistente, setor, prioridade, busca, críticos, resumo, cadastro, consulta posterior, busca sem correspondência e requisição inválida), registrando método, URL, corpo, status e resposta JSON; verificar que cada saída corresponde à execução real.
-- [ ] 6.3 Registrar no `README.md` o resultado real de `./mvnw test`; verificar que o resumo de testes aprovados corresponde à execução registrada.
+- [x] 6.1 Criar `README.md` em pt-BR com apresentação, funcionalidades, tecnologias, pré-requisitos, instalação/execução, tabela de endpoints, exemplos de `curl`, formato do resumo, formato dos erros, análise técnica, limitações e link para as evidências; verificar executando os exemplos contra a aplicação em execução.
+- [x] 6.2 Criar `docs/evidencias-testes.md` com pelo menos 12 requisições `curl` realmente executadas (listagem, ID existente, ID inexistente, setor, prioridade, busca, críticos, resumo, cadastro, consulta posterior, busca sem correspondência e requisição inválida), registrando método, URL, corpo, status e resposta JSON; verificar que cada saída corresponde à execução real.
+- [x] 6.3 Registrar no `README.md` o resultado real de `./mvnw test`; verificar que o resumo de testes aprovados corresponde à execução registrada.
 
 ## 7. Validação final
 
