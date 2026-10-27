@@ -43,10 +43,10 @@
 
 ## 7. Validação final
 
-- [ ] 7.1 Executar `./mvnw clean verify` e verificar que o build termina com sucesso e todos os testes passam.
-- [ ] 7.2 Executar `openspec validate api-chamados-suporte --strict` e verificar que o change é considerado válido.
-- [ ] 7.3 Executar um smoke test manual com `curl` de todos os endpoints, incluindo cadastro e consulta por ID; verificar os códigos HTTP e os corpos JSON documentados.
-- [ ] 7.4 Revisar o código e as dependências para confirmar a ausência de banco de dados, JPA/Hibernate, camadas Service/Repository, autenticação, front-end e Docker.
+- [x] 7.1 Executar `./mvnw clean verify` e verificar que o build termina com sucesso e todos os testes passam.
+- [x] 7.2 Executar `openspec validate api-chamados-suporte --strict` e verificar que o change é considerado válido.
+- [x] 7.3 Executar um smoke test manual com `curl` de todos os endpoints, incluindo cadastro e consulta por ID; verificar os códigos HTTP e os corpos JSON documentados.
+- [x] 7.4 Revisar o código e as dependências para confirmar a ausência de banco de dados, JPA/Hibernate, camadas Service/Repository, autenticação, front-end e Docker.
 
 ## Workflow follow-up
 
