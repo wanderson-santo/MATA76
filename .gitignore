@@ -1,0 +1,15 @@
+# Build
+target/
+*.class
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Logs e artefatos locais
+*.log
+.DS_Store
