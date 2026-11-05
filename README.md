@@ -4,7 +4,7 @@
 
 Aplicação acadêmica desenvolvida em Java com Spring Boot para cadastrar, consultar, filtrar e acompanhar chamados de suporte técnico. Os dados são mantidos exclusivamente em memória, sem banco de dados, sem JPA/Hibernate e sem camadas Service ou Repository.
 
-O projeto foi conduzido com **Specification-Driven Development (SDD)** usando **OpenSpec** para registrar proposta, requisitos, design e tarefas antes da implementação. A change correspondente está em `openspec/changes/api-chamados-suporte/`.
+O projeto foi conduzido com **Specification-Driven Development (SDD)** usando **OpenSpec** para registrar proposta, requisitos, design e tarefas antes da implementação. A change concluída está arquivada em `openspec/changes/archive/2026-11-05-api-chamados-suporte/`, e as especificações principais estão em `openspec/specs/chamados/`.
 
 ### Funcionalidades implementadas
 
@@ -416,6 +416,6 @@ Quando o processo é encerrado, o heap da JVM é descartado. Ao iniciar novament
 
 - Testes automatizados: `./mvnw test` — **35 testes, 0 falhas, 0 erros**.
 - Evidências reais de 12 requisições HTTP: [docs/evidencias-testes.md](docs/evidencias-testes.md).
-- Especificações OpenSpec: [openspec/changes/api-chamados-suporte](openspec/changes/api-chamados-suporte).
+- Especificações OpenSpec: [especificações principais](openspec/specs/chamados/) e [change arquivada](openspec/changes/archive/2026-11-05-api-chamados-suporte/).
 
 As evidências foram obtidas com a aplicação em execução em `http://localhost:8080`, usando `curl`, e registram método, URL, corpo, status HTTP e resposta JSON de cada requisição.
