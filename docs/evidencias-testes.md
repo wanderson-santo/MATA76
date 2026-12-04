@@ -1,15 +1,33 @@
-# Evidências de testes — API de Chamados
+# Evidências de testes — API de Chamados (Trabalho 02)
 
 ## Ambiente da execução
 
-- **Data da execução:** 27/10/2026
-- **Java:** 17.0.20.1 (OpenJDK)
+- **Data da execução:** 03/12/2026
+- **Java em execução:** 21.0.13.1 (Temurin), com compilação `release 17`
 - **Spring Boot:** 3.5.16
-- **Aplicação iniciada com:** `java -jar target/chamados-suporte-0.0.1-SNAPSHOT.jar`
+- **PostgreSQL:** 17.12 (container `postgres:17-alpine`)
+- **Banco:** `chamados`, usuário `chamados`
+- **Porta do PostgreSQL no host:** `5433` (ajustada para evitar conflito com outro serviço local na porta 5432)
+- **Aplicação:** `java -jar target/chamados-suporte-0.0.1-SNAPSHOT.jar`
 - **URL base:** `http://localhost:8080`
-- **Estado inicial:** 12 chamados fictícios carregados por `DadosIniciais` durante a inicialização.
+- **Estado inicial:** 12 chamados persistidos por `DadosIniciais`
 
-As respostas JSON foram formatadas com `jq` apenas para facilitar a leitura; o conteúdo e os códigos de status são os retornados pela aplicação. Os comandos abaixo podem ser reproduzidos com `curl` enquanto a aplicação estiver em execução.
+As respostas JSON foram formatadas com Python (`json.tool` ou `json.dumps`) apenas para facilitar a leitura; o conteúdo e os códigos de status são os retornados pela aplicação. Os comandos podem ser reproduzidos com `curl` enquanto a aplicação e o PostgreSQL estiverem em execução.
+
+Comando usado para subir o banco neste ambiente:
+
+```bash
+POSTGRES_PORT=5433 docker compose up -d postgres
+```
+
+Comando usado para iniciar a aplicação:
+
+```bash
+DB_URL=jdbc:postgresql://localhost:5433/chamados \
+DB_USERNAME=chamados \
+DB_PASSWORD=chamados \
+java -jar target/chamados-suporte-0.0.1-SNAPSHOT.jar
+```
 
 ## Resumo das evidências
 
@@ -25,14 +43,22 @@ As respostas JSON foram formatadas com `jq` apenas para facilitar a leitura; o c
 | 8 | Consultar o resumo | GET | `/chamados/resumo` | 200 |
 | 9 | Cadastrar um chamado | POST | `/chamados` | 201 |
 | 10 | Consultar o chamado cadastrado | GET | `/chamados/13` | 200 |
-| 11 | Buscar texto sem correspondência | GET | `/chamados/busca?texto=xyz-inexistente` | 200 |
-| 12 | Requisição inválida | POST | `/chamados` | 400 |
+| 11 | Atualizar o chamado cadastrado | PUT | `/chamados/13` | 200 |
+| 12 | Atualizar um ID inexistente | PUT | `/chamados/999` | 404 |
+| 13 | Excluir o chamado atualizado | DELETE | `/chamados/13` | 204 |
+| 14 | Consultar o chamado excluído | GET | `/chamados/13` | 404 |
+| 15 | Excluir um ID inexistente | DELETE | `/chamados/999` | 404 |
+| 16 | Confirmar persistência após reiniciar | GET | `/chamados/13` | 200 |
+| 17 | Confirmar exclusão após segundo reinício | GET | `/chamados/13` | 404 |
+| 18 | Confirmar carga inicial sem duplicação | GET | `/chamados` | 200 |
+| 19 | Confirmar resumo após reinícios | GET | `/chamados/resumo` | 200 |
+| 20 | Confirmar que `PUT` não cria duplicata | POST/PUT/GET | `/chamados` | 201/200/200 |
 
 ---
 
 ## 1. Listagem de todos os chamados
 
-**Objetivo:** verificar que `GET /chamados` retorna todos os chamados em memória, com os seis campos do modelo.
+**Objetivo:** verificar que `GET /chamados` retorna os chamados persistidos no PostgreSQL, com os seis campos do contrato.
 
 **Requisição:**
 
@@ -145,13 +171,13 @@ curl -s http://localhost:8080/chamados
 ]
 ```
 
-**Esperado e observado:** a resposta deveria conter os 12 chamados iniciais, cada um com `id`, `titulo`, `solicitante`, `setor`, `prioridade` e `status`. Foram retornados exatamente 12 itens com todos os campos.
+**Esperado e observado:** a resposta deveria conter os 12 chamados iniciais persistidos, cada um com `id`, `titulo`, `solicitante`, `setor`, `prioridade` e `status`. Foram retornados exatamente 12 itens com todos os campos.
 
 ---
 
 ## 2. Consulta de um ID existente
 
-**Objetivo:** verificar que `GET /chamados/{id}` retorna o chamado correspondente.
+**Objetivo:** verificar que `GET /chamados/{id}` retorna o chamado correspondente lido do banco.
 
 **Requisição:**
 
@@ -207,7 +233,7 @@ curl -s http://localhost:8080/chamados/999
 
 ## 4. Filtro por setor
 
-**Objetivo:** verificar o filtro por setor sem diferenciar maiúsculas e minúsculas.
+**Objetivo:** verificar o filtro por setor sem diferenciar maiúsculas e minúsculas, executado no banco.
 
 **Requisição:**
 
@@ -419,7 +445,7 @@ curl -s http://localhost:8080/chamados/criticos
 
 ## 8. Resumo dos chamados
 
-**Objetivo:** verificar as quantidades por status e o total efetivo da coleção.
+**Objetivo:** verificar as quantidades por status e o total efetivo persistido.
 
 **Requisição:**
 
@@ -446,7 +472,7 @@ curl -s http://localhost:8080/chamados/resumo
 
 ## 9. Cadastro de um novo chamado
 
-**Objetivo:** verificar o cadastro válido, a geração do ID pelo servidor e o retorno HTTP 201.
+**Objetivo:** verificar o cadastro válido, a geração do ID pelo PostgreSQL e o retorno HTTP 201.
 
 **Requisição:**
 
@@ -495,13 +521,13 @@ Location: /chamados/13
 }
 ```
 
-**Esperado e observado:** o cliente não enviou `id`; o servidor gerou o ID 13, retornou 201 e informou a localização do recurso. Os demais campos correspondem ao corpo enviado.
+**Esperado e observado:** o cliente não enviou `id`; o PostgreSQL gerou o ID 13, o service persistiu o registro, a API retornou 201 e informou a localização do recurso. Os demais campos correspondem ao corpo enviado.
 
 ---
 
 ## 10. Consulta posterior ao cadastro
 
-**Objetivo:** verificar que o chamado cadastrado permanece disponível na coleção em memória e pode ser consultado.
+**Objetivo:** verificar que o chamado cadastrado foi persistido e pode ser consultado.
 
 **Requisição:**
 
@@ -528,14 +554,22 @@ curl -s http://localhost:8080/chamados/13
 
 ---
 
-## 11. Busca sem correspondência
+## 11. Atualização de chamado com `PUT`
 
-**Objetivo:** verificar que uma busca válida sem resultados retorna HTTP 200 com lista vazia, e não erro.
+**Objetivo:** verificar que `PUT /chamados/{id}` atualiza o registro existente, preserva o ID e não cria duplicata.
 
 **Requisição:**
 
 ```bash
-curl -s "http://localhost:8080/chamados/busca?texto=xyz-inexistente"
+curl -s -i -X PUT http://localhost:8080/chamados/13 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "titulo": "Impressora não funciona - atualizado",
+    "solicitante": "Maria Silva",
+    "setor": "Financeiro",
+    "prioridade": "MEDIA",
+    "status": "EM_ANDAMENTO"
+  }'
 ```
 
 **Status HTTP:** `200 OK`
@@ -543,54 +577,337 @@ curl -s "http://localhost:8080/chamados/busca?texto=xyz-inexistente"
 **Resposta:**
 
 ```json
-[]
+{
+  "id": 13,
+  "titulo": "Impressora não funciona - atualizado",
+  "solicitante": "Maria Silva",
+  "setor": "Financeiro",
+  "prioridade": "MEDIA",
+  "status": "EM_ANDAMENTO"
+}
 ```
 
-**Esperado e observado:** nenhum título contém o texto informado; a API retornou uma lista JSON vazia com status 200, conforme a convenção REST adotada.
+**Consulta posterior:**
+
+```bash
+curl -s http://localhost:8080/chamados/13
+```
+
+**Status HTTP:** `200 OK`
+
+```json
+{
+  "id": 13,
+  "titulo": "Impressora não funciona - atualizado",
+  "solicitante": "Maria Silva",
+  "setor": "Financeiro",
+  "prioridade": "MEDIA",
+  "status": "EM_ANDAMENTO"
+}
+```
+
+**Esperado e observado:** o chamado deveria ser alterado no banco, mantendo o ID 13 e refletindo os novos valores. O `PUT` retornou 200 e a consulta posterior confirmou a atualização.
 
 ---
 
-## 12. Requisição inválida
+## 12. Atualização de um ID inexistente
 
-**Objetivo:** verificar o tratamento de prioridade inválida no corpo do cadastro.
+**Objetivo:** verificar o HTTP 404 em `PUT` de chamado inexistente.
 
 **Requisição:**
 
 ```bash
-curl -s -i -X POST http://localhost:8080/chamados \
+curl -s -i -X PUT http://localhost:8080/chamados/999 \
   -H "Content-Type: application/json" \
   -d '{
-    "titulo": "Chamado com prioridade inválida",
-    "solicitante": "Maria Silva",
-    "setor": "Financeiro",
-    "prioridade": "URGENTE",
+    "titulo": "Chamado inexistente",
+    "solicitante": "Maria",
+    "setor": "TI",
+    "prioridade": "ALTA",
     "status": "ABERTO"
   }'
 ```
 
-**Corpo enviado:**
-
-```json
-{
-  "titulo": "Chamado com prioridade inválida",
-  "solicitante": "Maria Silva",
-  "setor": "Financeiro",
-  "prioridade": "URGENTE",
-  "status": "ABERTO"
-}
-```
-
-**Status HTTP:** `400 Bad Request`
+**Status HTTP:** `404 Not Found`
 
 **Resposta:**
 
 ```json
 {
-  "status": 400,
-  "erro": "Requisição inválida",
-  "mensagem": "Prioridade inválida: 'URGENTE'. Valores aceitos: BAIXA, MEDIA, ALTA.",
-  "caminho": "/chamados"
+  "status": 404,
+  "erro": "Recurso não encontrado",
+  "mensagem": "Chamado com id 999 não encontrado.",
+  "caminho": "/chamados/999"
 }
 ```
 
-**Esperado e observado:** `URGENTE` não é um valor válido para `Prioridade`. A API rejeitou o cadastro com HTTP 400, informou os valores aceitos e não adicionou o chamado à coleção.
+**Esperado e observado:** como o ID 999 não existe, a atualização deveria ser rejeitada com 404 e o formato de erro padronizado. Nenhum registro foi criado.
+
+---
+
+## 13. Exclusão de chamado com `DELETE`
+
+**Objetivo:** verificar que `DELETE /chamados/{id}` remove o registro do banco e retorna 204 sem corpo.
+
+**Requisição:**
+
+```bash
+curl -s -i -X DELETE http://localhost:8080/chamados/13
+```
+
+**Status HTTP:** `204 No Content`
+
+**Corpo:** vazio.
+
+**Consulta posterior:**
+
+```bash
+curl -s http://localhost:8080/chamados/13
+```
+
+**Status HTTP:** `404 Not Found`
+
+```json
+{
+  "status": 404,
+  "erro": "Recurso não encontrado",
+  "mensagem": "Chamado com id 13 não encontrado.",
+  "caminho": "/chamados/13"
+}
+```
+
+**Esperado e observado:** o chamado de ID 13 deveria ser removido, o `DELETE` deveria retornar 204 sem corpo e a consulta seguinte deveria retornar 404. O comportamento observado corresponde ao esperado.
+
+---
+
+## 14. Exclusão de um ID inexistente
+
+**Objetivo:** verificar o HTTP 404 em `DELETE` de chamado inexistente.
+
+**Requisição:**
+
+```bash
+curl -s -i -X DELETE http://localhost:8080/chamados/999
+```
+
+**Status HTTP:** `404 Not Found`
+
+**Resposta:**
+
+```json
+{
+  "status": 404,
+  "erro": "Recurso não encontrado",
+  "mensagem": "Chamado com id 999 não encontrado.",
+  "caminho": "/chamados/999"
+}
+```
+
+**Esperado e observado:** como o ID 999 não existe, a exclusão deveria ser rejeitada com 404 e o formato de erro padronizado.
+
+---
+
+## 15. Persistência após reiniciar a aplicação
+
+**Objetivo:** comprovar que cadastro e atualização permanecem no PostgreSQL após encerrar e iniciar novamente o processo Java.
+
+**Procedimento:** após as evidências 9, 10 e 11, a aplicação foi encerrada com `kill` e iniciada novamente com o mesmo banco.
+
+**Requisição após o primeiro reinício:**
+
+```bash
+curl -s http://localhost:8080/chamados/13
+```
+
+**Status HTTP:** `200 OK`
+
+**Resposta:**
+
+```json
+{
+  "id": 13,
+  "titulo": "Impressora não funciona - atualizado",
+  "solicitante": "Maria Silva",
+  "setor": "Financeiro",
+  "prioridade": "MEDIA",
+  "status": "EM_ANDAMENTO"
+}
+```
+
+**Esperado e observado:** o chamado cadastrado e atualizado deveria continuar disponível após o reinício, com os valores atualizados. O registro foi retornado com HTTP 200 e os mesmos dados gravados antes da parada.
+
+---
+
+## 16. Exclusão persistente após um segundo reinício
+
+**Objetivo:** comprovar que a exclusão permanece efetiva após reiniciar a aplicação.
+
+**Procedimento:** após a evidência 13, a aplicação foi encerrada e iniciada novamente.
+
+**Requisição após o segundo reinício:**
+
+```bash
+curl -s http://localhost:8080/chamados/13
+```
+
+**Status HTTP:** `404 Not Found`
+
+**Resposta:**
+
+```json
+{
+  "status": 404,
+  "erro": "Recurso não encontrado",
+  "mensagem": "Chamado com id 13 não encontrado.",
+  "caminho": "/chamados/13"
+}
+```
+
+**Esperado e observado:** o chamado excluído não deveria reaparecer após o reinício. A API retornou 404, confirmando que a exclusão foi persistida.
+
+---
+
+## 17. Carga inicial sem duplicação após reinícios
+
+**Objetivo:** verificar que `DadosIniciais` não duplica os 12 chamados fictícios quando o banco já possui dados.
+
+**Requisição após os reinícios:**
+
+```bash
+curl -s http://localhost:8080/chamados
+```
+
+**Status HTTP:** `200 OK`
+
+**Resultado observado:**
+
+```text
+quantidade: 12
+ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+```
+
+**Resumo após os reinícios:**
+
+```bash
+curl -s http://localhost:8080/chamados/resumo
+```
+
+**Status HTTP:** `200 OK`
+
+```json
+{
+  "abertos": 5,
+  "emAndamento": 4,
+  "resolvidos": 3,
+  "total": 12
+}
+```
+
+**Esperado e observado:** a carga inicial deveria ocorrer apenas com o banco vazio. Após reiniciar, os 12 chamados originais permaneceram, sem duplicação, e o resumo continuou consistente.
+
+---
+
+## 18. `PUT` não cria duplicata
+
+**Objetivo:** comprovar que atualizar um chamado altera a linha existente em vez de inserir outra.
+
+**Procedimento:** um novo chamado foi cadastrado (ID 14), atualizado e a listagem foi consultada.
+
+**Cadastro:**
+
+```bash
+curl -s -X POST http://localhost:8080/chamados \
+  -H "Content-Type: application/json" \
+  -d '{
+    "titulo": "Teste de duplicata",
+    "solicitante": "Ana",
+    "setor": "TI",
+    "prioridade": "BAIXA",
+    "status": "ABERTO"
+  }'
+```
+
+**Status HTTP:** `201 Created`
+
+```json
+{
+  "id": 14,
+  "titulo": "Teste de duplicata",
+  "solicitante": "Ana",
+  "setor": "TI",
+  "prioridade": "BAIXA",
+  "status": "ABERTO"
+}
+```
+
+**Atualização:**
+
+```bash
+curl -s -X PUT http://localhost:8080/chamados/14 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "titulo": "Teste de duplicata atualizado",
+    "solicitante": "Ana",
+    "setor": "TI",
+    "prioridade": "ALTA",
+    "status": "EM_ANDAMENTO"
+  }'
+```
+
+**Status HTTP:** `200 OK`
+
+```json
+{
+  "id": 14,
+  "titulo": "Teste de duplicata atualizado",
+  "solicitante": "Ana",
+  "setor": "TI",
+  "prioridade": "ALTA",
+  "status": "EM_ANDAMENTO"
+}
+```
+
+**Listagem após o `PUT`:**
+
+```text
+HTTP 200
+quantidade: 13
+ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14]
+```
+
+**Exclusão do registro de teste:**
+
+```bash
+curl -s -o /dev/null -w "HTTP %{http_code}\n" -X DELETE http://localhost:8080/chamados/14
+```
+
+**Status HTTP:** `204 No Content`
+
+**Listagem final:**
+
+```text
+HTTP 200
+quantidade: 12
+ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+```
+
+**Esperado e observado:** após o `PUT`, a quantidade passou de 12 para 13 (por causa do novo cadastro) e não para 14, confirmando que a atualização não criou uma segunda linha. Após excluir o registro de teste, a base voltou a 12 chamados.
+
+---
+
+## Testes automatizados
+
+Além das evidências HTTP, a suíte automatizada foi executada com:
+
+```bash
+./mvnw test
+```
+
+Resultado real:
+
+```text
+Tests run: 61, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+```
+
+A suíte cobre Repository, Service, mapper, DTOs, controller, validações, atualização, exclusão, 404 e persistência após reiniciar um contexto com banco em arquivo.

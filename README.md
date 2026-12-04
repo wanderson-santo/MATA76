@@ -2,49 +2,72 @@
 
 ## Apresentação
 
-Aplicação acadêmica desenvolvida em Java com Spring Boot para cadastrar, consultar, filtrar e acompanhar chamados de suporte técnico. Os dados são mantidos exclusivamente em memória, sem banco de dados, sem JPA/Hibernate e sem camadas Service ou Repository.
+Aplicação acadêmica desenvolvida em Java com Spring Boot para cadastrar, consultar, filtrar, atualizar e excluir chamados de suporte técnico. Esta é a evolução do Trabalho 01: a API antes mantinha os dados em uma coleção Java em memória e agora usa **PostgreSQL**, **Spring Data JPA**, **Repository**, **Service** e **DTOs**, preservando os oito endpoints e o contrato JSON já validados.
 
-O projeto foi conduzido com **Specification-Driven Development (SDD)** usando **OpenSpec** para registrar proposta, requisitos, design e tarefas antes da implementação. A change concluída está arquivada em `openspec/changes/archive/2026-11-05-api-chamados-suporte/`, e as especificações principais estão em `openspec/specs/chamados/`.
+O projeto foi conduzido com **Specification-Driven Development (SDD)** usando **OpenSpec**. A especificação da evolução está em `openspec/changes/evolucao-jpa-postgresql-crud-dtos/`, e as especificações principais da v1 continuam em `openspec/specs/chamados/`. A change do Trabalho 01 permanece arquivada em `openspec/changes/archive/2026-11-05-api-chamados-suporte/`.
+
+### O que mudou em relação ao Trabalho 01
+
+| Aspecto | Trabalho 01 | Trabalho 02 |
+|---|---|---|
+| Armazenamento | `ArrayList` em memória (`ChamadoStore`) | Tabela `chamados` no PostgreSQL |
+| Acesso aos dados | Store com métodos próprios | `ChamadoRepository` com Spring Data JPA |
+| Camada de negócio | Inexistente; controller coordenava tudo | `ChamadoService` com transações |
+| Modelo | `record Chamado` | Entidade JPA `Chamado` |
+| Contrato HTTP | DTO de entrada e respostas diretas | `ChamadoRequest` e `ChamadoResponse` com mapper explícito |
+| Operações | Consulta, filtros, resumo e cadastro | Todas as anteriores + `PUT` e `DELETE` |
+| Persistência | Perdida ao encerrar a aplicação | Mantida após reiniciar a aplicação |
+| Carga inicial | 12 chamados em memória | 12 chamados no banco, sem duplicação em reinicializações |
+| Testes | 35 testes | 61 testes, incluindo persistência e reinício simulado |
 
 ### Funcionalidades implementadas
 
-- Listagem de todos os chamados.
+- Listagem de todos os chamados persistidos.
 - Consulta de chamado por ID, com HTTP 404 para IDs inexistentes.
 - Filtro por setor, sem diferenciar maiúsculas e minúsculas.
 - Filtro por prioridade (`BAIXA`, `MEDIA`, `ALTA`), sem diferenciar maiúsculas e minúsculas.
 - Busca textual por título, sem diferenciar maiúsculas e minúsculas.
 - Listagem de chamados críticos: prioridade `ALTA` e status diferente de `RESOLVIDO`.
 - Resumo quantitativo por status e total.
-- Cadastro de chamados com validação dos campos, ID gerado pelo servidor e HTTP 201.
-- Tratamento padronizado de erros 400 e 404.
-- Carga automática de 12 chamados fictícios na inicialização.
-- Testes automatizados com JUnit 5, Spring Boot Test e MockMvc.
+- Cadastro de chamados com validação dos campos, ID gerado pelo banco e HTTP 201.
+- Atualização integral por `PUT /chamados/{id}`, com HTTP 200 e sem criar duplicata.
+- Exclusão por `DELETE /chamados/{id}`, com HTTP 204.
+- HTTP 404 para consulta, atualização ou exclusão de ID inexistente.
+- Carga automática idempotente de 12 chamados fictícios.
+- DTOs de entrada e saída desacoplados da entidade JPA.
+- Testes automatizados com JUnit 5, Spring Boot Test, MockMvc, `@DataJpaTest` e H2 em modo PostgreSQL.
+- Evidências reais executadas contra PostgreSQL 17.
 
 ### Tecnologias utilizadas
 
 | Tecnologia | Versão / uso |
 |---|---|
-| Java | 17 (LTS) |
+| Java | 17 (compilação) |
 | Spring Boot | 3.5.16 |
 | Spring Web | API REST e JSON |
-| Bean Validation | Validação dos campos do cadastro |
+| Spring Data JPA / Hibernate | Persistência e consultas ao banco |
+| PostgreSQL | 17, banco de dados principal |
+| Bean Validation | Validação dos DTOs de entrada |
 | Maven | Build, com Maven Wrapper 3.9.9 |
+| H2 | Banco em memória usado apenas nos testes automatizados |
 | JUnit 5 / Spring Boot Test | Testes automatizados |
-| Jackson | Conversão entre objetos Java e JSON |
+| Jackson | Conversão entre DTOs Java e JSON |
+| Docker Compose | PostgreSQL local para execução e evidências |
 | OpenSpec | Especificação e acompanhamento das mudanças |
 
-**Decisão sobre o Java:** o ambiente possuía Java 17, mas não Java 21. Como o Spring Boot 3.5 suporta Java 17 e a instalação do JDK 21 exigiria alteração global na máquina, o projeto foi configurado para Java 17. O código não utiliza recursos exclusivos de Java 21.
+**Decisão sobre o Java:** o projeto continua configurado para Java 17, que é LTS e suportado pelo Spring Boot 3.5. O código não usa recursos exclusivos de versões mais novas; a execução foi validada também em Java 21.
 
 ## Pré-requisitos
 
-- **Java 17** instalado (`java -version`).
-- **Maven** instalado, ou uso do **Maven Wrapper** incluído no projeto (`./mvnw`).
-- **curl** (opcional, para executar as requisições de exemplo e as evidências).
-- **jq** (opcional, para formatar respostas JSON no terminal).
+- **Java 17** ou superior (`java -version`).
+- **Maven** instalado, ou uso do **Maven Wrapper** incluído (`./mvnw`).
+- **Docker** e **Docker Compose** para subir o PostgreSQL com o `docker-compose.yml` (alternativa: PostgreSQL já instalado).
+- **curl** (opcional, para as requisições de exemplo e evidências).
+- **jq** ou Python 3 (opcional, para formatar respostas JSON).
 
-O Maven Wrapper baixa o Maven 3.9.9 automaticamente na primeira execução; é necessário acesso ao Maven Central.
+O Maven Wrapper baixa o Maven 3.9.9 automaticamente na primeira execução; é necessário acesso ao Maven Central. O Docker Compose baixa a imagem `postgres:17-alpine` na primeira execução.
 
-## Instalação e execução
+## Configuração e execução
 
 ### 1. Acessar o projeto
 
@@ -59,7 +82,59 @@ git clone <URL_DO_REPOSITORIO>
 cd MATA76
 ```
 
-### 2. Compilar
+### 2. Subir o PostgreSQL
+
+```bash
+docker compose up -d postgres
+```
+
+O compose cria:
+
+- banco `chamados`;
+- usuário `chamados`;
+- senha `chamados`;
+- porta padrão `5432`;
+- volume nomeado `chamados_postgres_data`, que preserva os dados mesmo recriando o container.
+
+Se a porta `5432` já estiver ocupada por outro serviço, use outra porta de host:
+
+```bash
+POSTGRES_PORT=5433 docker compose up -d postgres
+```
+
+Nesse caso, informe a URL ao executar a aplicação:
+
+```bash
+export DB_URL=jdbc:postgresql://localhost:5433/chamados
+```
+
+Verifique a disponibilidade do banco:
+
+```bash
+pg_isready -h localhost -p 5432 -U chamados -d chamados
+```
+
+### 3. Configuração da aplicação
+
+O arquivo `src/main/resources/application.properties` usa valores padrão e permite sobrescrita por variáveis de ambiente:
+
+```properties
+spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/chamados}
+spring.datasource.username=${DB_USERNAME:chamados}
+spring.datasource.password=${DB_PASSWORD:chamados}
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.open-in-view=false
+```
+
+| Variável | Valor padrão | Uso |
+|---|---|---|
+| `DB_URL` | `jdbc:postgresql://localhost:5432/chamados` | URL JDBC do PostgreSQL |
+| `DB_USERNAME` | `chamados` | Usuário do banco |
+| `DB_PASSWORD` | `chamados` | Senha do banco |
+
+O `ddl-auto=update` cria ou atualiza a tabela `chamados` automaticamente. Para produção, o recomendado seria usar migrações versionadas (Flyway ou Liquibase), que estão fora do escopo acadêmico.
+
+### 4. Compilar
 
 ```bash
 ./mvnw clean package
@@ -73,16 +148,16 @@ Para compilar sem executar os testes:
 ./mvnw -DskipTests package
 ```
 
-### 3. Executar os testes
+### 5. Executar os testes
 
 ```bash
 ./mvnw test
 ```
 
-Resultado da execução registrada neste projeto:
+Resultado registrado neste projeto:
 
 ```text
-Tests run: 35, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 61, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
@@ -90,13 +165,20 @@ Distribuição dos testes:
 
 | Classe | Testes | Cobertura principal |
 |---|---:|---|
-| `ChamadoStoreTest` | 4 | IDs sequenciais, busca por ID, lista imutável |
-| `DadosIniciaisTest` | 1 | 12 chamados iniciais e cobertura exigida |
-| `ChamadoConsultaControllerTest` | 15 | listagem, consulta, filtros, busca, críticos, resumo e erros |
+| `ChamadoRepositoryTest` | 5 | consultas derivadas, filtros, críticos e contagens |
+| `ChamadoMapperTest` | 3 | conversão entidade ↔ DTO e atualização de campos |
+| `ChamadoDtoTest` | 2 | serialização/desserialização do contrato JSON |
+| `ChamadoServiceTest` | 10 | listagem, filtros, resumo, cadastro, atualização e exclusão |
+| `ChamadoConsultaControllerTest` | 15 | endpoints de consulta, filtros, busca, críticos, resumo e erros |
 | `ChamadoCadastroControllerTest` | 9 | cadastro, ID do cliente, validações e JSON inválido |
+| `ChamadoAtualizacaoExclusaoControllerTest` | 8 | `PUT`, `DELETE`, 404 e validações |
+| `DadosIniciaisTest` | 2 | 12 chamados iniciais e idempotência da carga |
+| `PersistenciaReinicioTest` | 1 | persistência após reiniciar contexto com banco em arquivo |
 | `EnumsTest` | 6 | conversão de prioridade/status e valores inválidos |
 
-### 4. Iniciar a aplicação
+Os testes automatizados usam H2 em modo PostgreSQL para serem rápidos e independentes de um banco externo. As evidências manuais foram executadas contra PostgreSQL 17 real.
+
+### 6. Iniciar a aplicação
 
 Com o Maven Wrapper:
 
@@ -107,6 +189,15 @@ Com o Maven Wrapper:
 Ou executando o JAR já compilado:
 
 ```bash
+java -jar target/chamados-suporte-0.0.1-SNAPSHOT.jar
+```
+
+Se o PostgreSQL estiver em outra porta ou credencial:
+
+```bash
+DB_URL=jdbc:postgresql://localhost:5433/chamados \
+DB_USERNAME=chamados \
+DB_PASSWORD=chamados \
 java -jar target/chamados-suporte-0.0.1-SNAPSHOT.jar
 ```
 
@@ -122,14 +213,30 @@ A porta pode ser alterada em `src/main/resources/application.properties`:
 server.port=8080
 ```
 
-### 5. Encerrar a aplicação
+### 7. Encerrar a aplicação e o banco
 
-No terminal em que a aplicação está em execução, pressione `Ctrl+C`.
-
-Se estiver rodando em segundo plano pelo JAR:
+Para encerrar a aplicação, pressione `Ctrl+C` no terminal ou, se estiver em segundo plano:
 
 ```bash
 pkill -f chamados-suporte-0.0.1-SNAPSHOT.jar
+```
+
+Para parar o PostgreSQL sem apagar os dados:
+
+```bash
+docker compose stop postgres
+```
+
+Para remover o container e a rede, mantendo o volume:
+
+```bash
+docker compose down
+```
+
+Para apagar também os dados persistidos:
+
+```bash
+docker compose down -v
 ```
 
 ## Endpoints
@@ -146,10 +253,12 @@ Base URL: `http://localhost:8080`
 | GET | `/chamados/criticos` | Lista chamados críticos | 200 |
 | GET | `/chamados/resumo` | Retorna contagens por status | 200 |
 | POST | `/chamados` | Cadastra um chamado | 201 |
+| PUT | `/chamados/{id}` | Atualiza um chamado existente | 200 |
+| DELETE | `/chamados/{id}` | Exclui um chamado existente | 204 |
 
 ### GET `/chamados`
 
-Retorna todos os chamados da coleção em memória.
+Retorna todos os chamados persistidos, ordenados por ID.
 
 ```bash
 curl -s http://localhost:8080/chamados
@@ -180,7 +289,7 @@ Exemplo de resposta:
 
 ### GET `/chamados/setor?nome={setor}`
 
-A comparação ignora maiúsculas e minúsculas.
+A comparação ignora maiúsculas e minúsculas e é feita no banco por `findBySetorIgnoreCase`.
 
 ```bash
 curl -s "http://localhost:8080/chamados/setor?nome=financeiro"
@@ -200,7 +309,7 @@ Resposta: HTTP 200 com os chamados da prioridade. Valor inválido ou parâmetro 
 
 ### GET `/chamados/busca?texto={texto}`
 
-A busca verifica se o título contém o texto informado, ignorando maiúsculas e minúsculas.
+A busca verifica se o título contém o texto informado, ignorando maiúsculas e minúsculas, por meio de `findByTituloContainingIgnoreCase`.
 
 ```bash
 curl -s "http://localhost:8080/chamados/busca?texto=impressora"
@@ -210,7 +319,7 @@ Resposta: HTTP 200 com os chamados correspondentes. Sem correspondência, retorn
 
 ### GET `/chamados/criticos`
 
-Retorna somente chamados com prioridade `ALTA` **e** status diferente de `RESOLVIDO`.
+Retorna somente chamados com prioridade `ALTA` **e** status diferente de `RESOLVIDO`, usando `findByPrioridadeAndStatusNot`.
 
 ```bash
 curl -s http://localhost:8080/chamados/criticos
@@ -220,7 +329,7 @@ Resposta: HTTP 200 com os chamados críticos. Se não houver nenhum, retorna `[]
 
 ### GET `/chamados/resumo`
 
-Retorna as quantidades por status e o total efetivo da coleção.
+Retorna as quantidades por status e o total efetivo do banco.
 
 ```bash
 curl -s http://localhost:8080/chamados/resumo
@@ -242,11 +351,13 @@ Formato do resumo:
 | `abertos` | Quantidade de chamados com status `ABERTO` |
 | `emAndamento` | Quantidade de chamados com status `EM_ANDAMENTO` |
 | `resolvidos` | Quantidade de chamados com status `RESOLVIDO` |
-| `total` | Quantidade total de chamados na coleção |
+| `total` | Quantidade total de chamados persistidos |
+
+As contagens são obtidas por `countByStatus` e `count()` no Repository, sem carregar todos os registros para calcular o resumo.
 
 ### POST `/chamados`
 
-Cadastra um chamado. O cliente não deve enviar `id`; o servidor gera o identificador sequencial.
+Cadastra um chamado. O cliente não deve enviar `id`; o PostgreSQL gera o identificador.
 
 ```bash
 curl -s -i -X POST http://localhost:8080/chamados \
@@ -282,9 +393,50 @@ Regras de validação:
 - `id` não nulo no corpo é rejeitado com HTTP 400.
 - JSON ausente ou malformado retorna HTTP 400.
 
+### PUT `/chamados/{id}`
+
+Atualiza integralmente um chamado existente. O `id` vem do caminho e não é alterado. Se o corpo trouxer `id`, ele deve ser igual ao do caminho; caso contrário, a API responde HTTP 400.
+
+```bash
+curl -s -i -X PUT http://localhost:8080/chamados/2 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "titulo": "Impressora do Financeiro reparada",
+    "solicitante": "Maria Silva",
+    "setor": "Financeiro",
+    "prioridade": "MEDIA",
+    "status": "RESOLVIDO"
+  }'
+```
+
+Resposta: HTTP 200 com o chamado atualizado. O registro existente é alterado no banco; nenhum novo chamado é criado. Se o ID não existir, HTTP 404. Corpo inválido retorna HTTP 400.
+
+Exemplo de resposta:
+
+```json
+{
+  "id": 2,
+  "titulo": "Impressora do Financeiro reparada",
+  "solicitante": "Maria Silva",
+  "setor": "Financeiro",
+  "prioridade": "MEDIA",
+  "status": "RESOLVIDO"
+}
+```
+
+### DELETE `/chamados/{id}`
+
+Exclui permanentemente o chamado do banco.
+
+```bash
+curl -s -i -X DELETE http://localhost:8080/chamados/2
+```
+
+Resposta: HTTP 204 No Content, sem corpo. Se o ID não existir, HTTP 404. Após a exclusão, `GET /chamados/{id}` retorna HTTP 404 e o chamado não aparece mais em `GET /chamados`.
+
 ### Formato dos erros
 
-Erros de consulta e cadastro usam o mesmo JSON:
+Erros de consulta, cadastro, atualização e exclusão usam o mesmo JSON:
 
 ```json
 {
@@ -297,15 +449,64 @@ Erros de consulta e cadastro usam o mesmo JSON:
 
 | Código | Situação |
 |---|---|
-| 200 | Consulta ou filtro com sucesso, inclusive lista vazia |
+| 200 | Consulta, filtro, resumo ou atualização com sucesso |
 | 201 | Chamado cadastrado com sucesso |
-| 400 | Parâmetro ausente/inválido, campo inválido, ID enviado pelo cliente ou JSON malformado |
-| 404 | Chamado não encontrado |
+| 204 | Chamado excluído com sucesso, sem corpo |
+| 400 | Parâmetro ausente/inválido, campo inválido, ID divergente, ID enviado no cadastro ou JSON malformado |
+| 404 | Chamado não encontrado em consulta, atualização ou exclusão |
 | 500 | Erro inesperado não tratado especificamente |
 
-## Dados iniciais
+## Persistência no PostgreSQL
 
-A classe `DadosIniciais` cadastra 12 chamados durante a inicialização, antes de o servidor começar a atender requisições.
+### Como o Spring Data JPA substituiu o armazenamento em memória
+
+No Trabalho 01, o `ChamadoStore` mantinha um `ArrayList<Chamado>` no heap da JVM. Nesta versão:
+
+- `Chamado` é uma entidade JPA mapeada para a tabela `chamados`.
+- `ChamadoRepository extends JpaRepository<Chamado, Long>` fornece `findAll`, `findById`, `save`, `delete`, `count` e consultas derivadas.
+- `ChamadoService` concentra as regras e transações.
+- O controller não conhece o banco; ele recebe e devolve DTOs.
+- Nenhuma coleção em memória é usada como fonte de verdade.
+
+Fluxo de uma requisição:
+
+```text
+HTTP -> ChamadoController -> ChamadoService -> ChamadoRepository
+     -> Hibernate/JPA -> PostgreSQL
+```
+
+Ao iniciar, o Hibernate valida/atualiza o esquema (`ddl-auto=update`). A tabela é criada na primeira execução:
+
+```sql
+CREATE TABLE chamados (
+  id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  titulo VARCHAR(200) NOT NULL,
+  solicitante VARCHAR(120) NOT NULL,
+  setor VARCHAR(120) NOT NULL,
+  prioridade VARCHAR(20) NOT NULL,
+  status VARCHAR(20) NOT NULL
+);
+```
+
+### Como funciona a permanência após reiniciar
+
+Os dados ficam no volume Docker `chamados_postgres_data`, não no processo Java. Quando a aplicação é encerrada:
+
+- o pool de conexões é fechado;
+- o Hibernate é encerrado;
+- os dados continuam no PostgreSQL.
+
+Ao iniciar novamente, a aplicação lê os mesmos registros. Cadastros feitos por `POST`, alterações feitas por `PUT` e exclusões feitas por `DELETE` permanecem. A carga inicial só ocorre quando `repository.count() == 0`; portanto, reinicializações não duplicam os 12 chamados fictícios nem apagam dados do usuário.
+
+### Carga inicial idempotente
+
+`DadosIniciais` implementa `ApplicationRunner`. Ao iniciar:
+
+1. consulta `repository.count()`;
+2. se o banco estiver vazio, salva 12 chamados de demonstração;
+3. se já houver qualquer chamado, não insere nada.
+
+Em um banco vazio, os IDs gerados são 1 a 12, preservando as evidências e os filtros da v1.
 
 | ID | Título | Setor | Prioridade | Status |
 |---:|---|---|---|---|
@@ -330,6 +531,25 @@ Contagens esperadas no estado inicial:
 - `total`: 12
 - Chamados críticos: 4 (IDs 1, 2, 5, 10)
 
+## Entidade JPA e DTO: qual é a diferença neste projeto?
+
+| Item | Entidade JPA | DTO |
+|---|---|---|
+| Classe | `Chamado` | `ChamadoRequest` e `ChamadoResponse` |
+| Responsabilidade | Representar a tabela `chamados` e ser gerenciada pelo Hibernate | Representar o contrato JSON de entrada e saída |
+| Anotações | `@Entity`, `@Table`, `@Id`, `@GeneratedValue`, `@Enumerated` | Bean Validation em `ChamadoRequest`; record simples em `ChamadoResponse` |
+| Mutabilidade | Mutável, com construtor sem argumentos e getters/setters | `ChamadoRequest` é record de entrada; `ChamadoResponse` é record imutável de saída |
+| Exposta ao cliente? | Não | Sim |
+| Pode mudar sem quebrar a API? | Sim, desde que o mapper seja ajustado | Não, pois é o contrato público |
+
+O `ChamadoMapper` faz a conversão explícita:
+
+- `toEntity(ChamadoRequest)`: cria uma entidade a partir do DTO de entrada;
+- `toResponse(Chamado)`: cria o DTO de saída a partir da entidade;
+- `aplicarAtualizacao(Chamado, ChamadoRequest)`: altera a entidade gerenciada no `PUT`.
+
+Assim, a API não serializa a entidade diretamente e não expõe detalhes internos de persistência.
+
 ## Estrutura do projeto
 
 ```text
@@ -340,17 +560,23 @@ src/main/java/br/com/suporte/chamados/
     ApiExceptionHandler.java
     dto/
       ChamadoRequest.java
+      ChamadoResponse.java
       ResumoResponse.java
       ErroResponse.java
   exception/
     ChamadoNaoEncontradoException.java
     ParametroInvalidoException.java
+  mapper/
+    ChamadoMapper.java
   model/
     Chamado.java
     Prioridade.java
     StatusChamado.java
+  repository/
+    ChamadoRepository.java
+  service/
+    ChamadoService.java
   data/
-    ChamadoStore.java
     DadosIniciais.java
 src/main/resources/
   application.properties
@@ -358,11 +584,22 @@ src/test/java/br/com/suporte/chamados/
   controller/
     ChamadoConsultaControllerTest.java
     ChamadoCadastroControllerTest.java
+    ChamadoAtualizacaoExclusaoControllerTest.java
+    dto/ChamadoDtoTest.java
   data/
-    ChamadoStoreTest.java
     DadosIniciaisTest.java
+    PersistenciaReinicioTest.java
+  mapper/
+    ChamadoMapperTest.java
   model/
     EnumsTest.java
+  repository/
+    ChamadoRepositoryTest.java
+  service/
+    ChamadoServiceTest.java
+src/test/resources/
+  application.properties
+docker-compose.yml
 docs/
   evidencias-testes.md
 ```
@@ -371,51 +608,98 @@ docs/
 
 ### 1. Como o Spring Boot recebe e processa requisições HTTP?
 
-Ao executar `ChamadosApplication`, a anotação `@SpringBootApplication` habilita a autoconfiguração do Spring Boot. O `spring-boot-starter-web` adiciona o Tomcat embutido, que é iniciado na porta configurada em `application.properties` (`server.port=8080`).
+Ao executar `ChamadosApplication`, a anotação `@SpringBootApplication` habilita a autoconfiguração. O `spring-boot-starter-web` adiciona o Tomcat embutido na porta configurada (`server.port=8080`). O `spring-boot-starter-data-jpa` configura o `DataSource`, o Hibernate e os beans de Repository.
 
-Cada requisição HTTP passa pelo `DispatcherServlet`, que consulta os mapeamentos registrados e escolhe o método do controller adequado. No projeto, `ChamadoController` declara `@RequestMapping("/chamados")` e métodos como `@GetMapping`, `@GetMapping("/{id}")` e `@PostMapping`. O `DispatcherServlet` converte o corpo JSON em `ChamadoRequest`, chama o método e converte o retorno Java novamente em JSON.
+Cada requisição passa pelo `DispatcherServlet`, que escolhe o método do `ChamadoController` conforme verbo e caminho. O controller recebe `@PathVariable`, `@RequestParam` e `@RequestBody`, aciona o `ChamadoService` e devolve DTOs que o Jackson serializa em JSON.
 
-### 2. Qual é a função do Controller na aplicação?
+### 2. Qual é a função do Controller?
 
 O `ChamadoController` é a porta de entrada HTTP. Ele:
 
-- associa cada método a um verbo e caminho (`GET`, `POST`);
-- recebe parâmetros de caminho (`@PathVariable`), de query (`@RequestParam`) e corpo (`@RequestBody`);
-- aciona a validação do DTO com `@Valid`;
-- converte textos de prioridade/status para enums por meio de `Prioridade.from` e `StatusChamado.from`;
-- consulta ou altera o `ChamadoStore`;
-- devolve o objeto ou a lista que será serializada;
-- lança exceções específicas (`ChamadoNaoEncontradoException` e `ParametroInvalidoException`) que o `ApiExceptionHandler` transforma em respostas 404 e 400.
+- mapeia os dez endpoints;
+- recebe e valida parâmetros e corpos com `@Valid`;
+- converte erros de parâmetro em exceções específicas;
+- delega a regra de negócio ao `ChamadoService`;
+- retorna `ResponseEntity` com os status 200, 201 e 204;
+- deixa o `ApiExceptionHandler` transformar exceções em respostas 400 e 404.
 
-Não existe camada Service: o controller coordena o fluxo diretamente e o `ChamadoStore` concentra o armazenamento em memória.
+O controller não acessa o Repository nem manipula entidades JPA diretamente.
 
-### 3. Como ocorre a conversão entre objetos Java e JSON?
+### 3. Qual é a função do Service?
 
-O Spring MVC usa o Jackson, por meio do `MappingJackson2HttpMessageConverter`, para converter JSON em objetos Java e vice-versa.
+O `ChamadoService` concentra as regras de negócio e o limite transacional:
 
-- **Entrada:** no `POST /chamados`, o JSON é desserializado em `ChamadoRequest`. Os campos `prioridade` e `status` são recebidos como `String` e convertidos explicitamente para os enums, permitindo mensagens de erro amigáveis e comparação sem diferenciar caixa.
-- **Saída:** os records `Chamado`, `ResumoResponse` e `ErroResponse` são serializados com os nomes de suas propriedades. Por exemplo, `new Chamado(1L, "Computador não liga", ...)` vira `{"id":1,"titulo":"Computador não liga",...}`. Os enums `Prioridade` e `StatusChamado` são serializados como texto (`"ALTA"`, `"ABERTO"`).
+- leitura com `@Transactional(readOnly = true)`;
+- escrita com `@Transactional`;
+- validação de ID enviado no cadastro;
+- validação de divergência de ID no `PUT`;
+- busca da entidade ou lançamento de `ChamadoNaoEncontradoException`;
+- conversão entre entidade e DTO por meio do mapper;
+- cálculo do resumo com contagens do Repository.
 
-### 4. Por que os chamados cadastrados não permanecem armazenados após reiniciar a aplicação?
+### 4. Qual é a função do Repository?
 
-Porque o `ChamadoStore` mantém os chamados em um `ArrayList<Chamado>` na memória do processo Java. Não há banco de dados, arquivo, JPA ou qualquer mecanismo de persistência. O store é um bean singleton do Spring, então a lista existe enquanto a aplicação estiver em execução.
+`ChamadoRepository` estende `JpaRepository<Chamado, Long>` e cobre:
 
-Quando o processo é encerrado, o heap da JVM é descartado. Ao iniciar novamente, um novo `ChamadoStore` é criado vazio e o `DadosIniciais` executa seu `@PostConstruct`, cadastrando novamente apenas os 12 chamados fictícios. Por isso, chamados criados via `POST /chamados` são perdidos no reinício; isso é uma limitação intencional do escopo acadêmico.
+| Método | Uso |
+|---|---|
+| `findAll()` | listagem |
+| `findById(id)` | consulta por ID |
+| `save(entity)` | cadastro e atualização |
+| `delete(entity)` | exclusão |
+| `count()` | total e verificação da carga inicial |
+| `findBySetorIgnoreCase` | filtro por setor |
+| `findByPrioridade` | filtro por prioridade |
+| `findByTituloContainingIgnoreCase` | busca por título |
+| `findByPrioridadeAndStatusNot` | chamados críticos |
+| `countByStatus` | resumo por status |
+
+As consultas são derivadas do nome do método; o Spring Data JPA gera a JPQL/SQL executada pelo Hibernate.
+
+### 5. Como ocorre a conversão entre objetos Java e JSON?
+
+O Spring MVC usa o Jackson para converter JSON em `ChamadoRequest` e DTOs em JSON. Os campos `prioridade` e `status` são recebidos como `String` e convertidos explicitamente pelos métodos `Prioridade.from` e `StatusChamado.from`, permitindo comparação sem diferenciar caixa e mensagens de erro amigáveis. Na saída, `ChamadoResponse` serializa os enums como texto (`"ALTA"`, `"ABERTO"`).
+
+### 6. Como `PUT` e `DELETE` funcionam?
+
+`PUT /chamados/{id}`:
+
+1. o controller recebe o `id` do caminho e o `ChamadoRequest` do corpo;
+2. o service valida se o `id` do corpo, quando presente, é igual ao do caminho;
+3. o service busca a entidade no Repository; se não existir, lança 404;
+4. o mapper altera os campos da entidade gerenciada;
+5. `repository.save` faz `UPDATE` na mesma linha, preservando o ID;
+6. a resposta é HTTP 200 com o `ChamadoResponse` atualizado.
+
+`DELETE /chamados/{id}`:
+
+1. o controller recebe o `id`;
+2. o service busca a entidade; se não existir, lança 404;
+3. `repository.delete` remove a linha;
+4. a resposta é HTTP 204, sem corpo.
+
+### 7. Por que os dados agora permanecem após reiniciar?
+
+Porque a fonte de verdade é o PostgreSQL, não o heap da JVM. O volume Docker mantém os arquivos do banco. Ao reiniciar a aplicação, o Hibernate abre novas conexões e o Repository lê os dados existentes. A carga inicial verifica `count() == 0` antes de inserir, então não recria nem duplica registros. As evidências em `docs/evidencias-testes.md` mostram cadastro e atualização sobrevivendo a um reinício e exclusão permanecendo após outro reinício.
 
 ## Limitações
 
-- **Armazenamento temporário:** os dados existem apenas em memória e são perdidos quando a aplicação é encerrada ou reiniciada.
-- **Sem banco de dados:** não há persistência, transações ou recuperação após falha.
 - **Sem autenticação/autorização:** a API não controla acesso de usuários.
-- **Sem atualização ou exclusão:** o escopo cobre consulta, filtros e cadastro; não há `PUT`, `PATCH` ou `DELETE`.
-- **Sem paginação:** a listagem retorna todos os chamados da coleção.
-- **Instância única:** o armazenamento em memória não é compartilhado entre múltiplas instâncias.
-- **Java 17:** o projeto foi compilado com Java 17, e não com Java 21, conforme a decisão registrada no design.
+- **Sem frontend:** o escopo é somente a API REST.
+- **Sem relacionamentos JPA:** não há entidades associadas (por exemplo, usuário, categoria ou histórico).
+- **Sem paginação:** a listagem retorna todos os chamados.
+- **`ddl-auto=update`:** adequado ao escopo acadêmico, mas migrações versionadas seriam preferíveis em produção.
+- **Instância única:** não há lock distribuído nem tratamento de concorrência entre múltiplas instâncias.
+- **Testes com H2:** a suíte automatizada usa H2 em modo PostgreSQL; o comportamento real do PostgreSQL é comprovado pelas evidências manuais.
+- **Dados de demonstração:** a carga inicial só ocorre com o banco vazio; em um banco já populado, os 12 registros não são recriados.
 
 ## Testes e evidências
 
-- Testes automatizados: `./mvnw test` — **35 testes, 0 falhas, 0 erros**.
-- Evidências reais de 12 requisições HTTP: [docs/evidencias-testes.md](docs/evidencias-testes.md).
-- Especificações OpenSpec: [especificações principais](openspec/specs/chamados/) e [change arquivada](openspec/changes/archive/2026-11-05-api-chamados-suporte/).
+- Testes automatizados: `./mvnw test` — **61 testes, 0 falhas, 0 erros**.
+- Evidências reais contra PostgreSQL 17: [docs/evidencias-testes.md](docs/evidencias-testes.md), cobrindo os 10 cenários obrigatórios, os 404 de `PUT`/`DELETE` e a persistência após reiniciar a aplicação.
+- Especificações OpenSpec:
+  - [change da evolução](openspec/changes/evolucao-jpa-postgresql-crud-dtos/)
+  - [especificações principais](openspec/specs/chamados/)
+  - [change arquivada do Trabalho 01](openspec/changes/archive/2026-11-05-api-chamados-suporte/)
 
-As evidências foram obtidas com a aplicação em execução em `http://localhost:8080`, usando `curl`, e registram método, URL, corpo, status HTTP e resposta JSON de cada requisição.
+As evidências foram obtidas com a aplicação em execução em `http://localhost:8080`, PostgreSQL em `localhost:5433` (porta de host ajustada para evitar conflito com outro serviço local) e `curl`, registrando método, URL, corpo, status HTTP e resposta JSON de cada requisição.
